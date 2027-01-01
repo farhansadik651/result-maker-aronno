@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Result App</title>
+<meta name="theme-color" content="#1d4ed8">
+<style>
+*{box-sizing:border-box;margin:0;font-family:Arial,sans-serif}
+body{background:#eef2f7;color:#1e293b}
+header{background:linear-gradient(135deg,#1d4ed8,#16a34a);color:#fff;padding:16px;text-align:center}
+header h1{font-size:22px}header p{font-size:13px;opacity:.92;margin-top:4px}
+header button{border:0;background:#fff;color:#1d4ed8;padding:10px 16px;border-radius:24px;font-weight:bold;cursor:pointer;margin:10px 4px 0}
+.classBar{background:#1e3a8a;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap}
+.classBar select{width:auto;min-width:170px;padding:10px;border:0;border-radius:24px;font-weight:bold;font-size:15px;color:#1e3a8a}
+.tabs{display:flex;background:#fff;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px #0001;overflow-x:auto}
+.tabs button{flex:1;min-width:100px;border:0;background:#fff;padding:14px 6px;font-weight:bold;cursor:pointer;color:#64748b;border-bottom:3px solid transparent}
+.tabs button.active{color:#1d4ed8;border-bottom-color:#1d4ed8}
+.wrap{max-width:1000px;margin:auto;padding:14px}
+.card{background:#fff;border-radius:16px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #0001}
+.card h2{font-size:18px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px;outline:0;background:#fff}
+label{font-size:12px;font-weight:bold;color:#475569;display:block;margin-bottom:5px}
+.btn{border:0;padding:12px 18px;border-radius:24px;font-weight:bold;cursor:pointer;margin:8px 6px 0 0;color:#fff;background:#1d4ed8}
+.green{background:#16a34a}.red{background:#dc2626}.gray{background:#475569}.purple{background:#7c3aed}.orange{background:#ea580c}
+.btn.sm{padding:7px 11px;font-size:13px;margin:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid #cbd5e1;padding:8px;text-align:center}
+th{background:#dbeafe}.tableBox{overflow-x:auto}
+small{color:#64748b;line-height:1.7}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:#eff6ff;border-radius:14px;padding:15px;text-align:center}
+.stat b{font-size:24px;color:#1d4ed8;display:block}
+.subRow{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:7px;align-items:end;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin-bottom:9px}
+@media(max-width:640px){.subRow{grid-template-columns:1fr 1fr 1fr}}
+.markInput{width:64px;text-align:center;padding:8px}
+#printArea{display:none}
+@media print{
+ body{background:#fff}header,.classBar,.tabs,.wrap{display:none!important}
+ #printArea{display:block}
+ .report{page-break-after:always;border:3px double #1e3a8a;padding:26px;margin:0 auto;max-width:780px;text-align:center}
+ .report h1{color:#1e3a8a;font-size:26px}.report h2{font-size:19px;margin:6px 0}
+ .info{text-align:left;line-height:2;margin:14px 0}
+ .sign{display:flex;justify-content:space-between;margin-top:52px;text-align:center}
+ .sign div{border-top:1px solid #000;padding-top:6px;width:200px}
+}
+</style>
+</head>
+<body>
+<header>
+<h1 id="headSchool">🏫 School Result App</h1>
+<p id="headExam">রেজাল্ট তৈরি, সংরক্ষণ ও প্রিন্ট</p>
+<button onclick="downloadApp()">⬇️ অ্যাপ ডাউনলোড</button>
+<button onclick="copyAppCode()">📋 কোড কপি</button>
+<button onclick="installApp()">📱 ফোনে ইনস্টল</button>
+</header>
+
+<div class="classBar">
+<b>🎓 শ্রেণি সিলেক্ট করো:</b>
+<select id="classSelect" onchange="selectClass(this.value)"></select>
+<span id="classCount"></span>
+</div>
+
+<div class="tabs">
+<button class="active" data-tab="dashboard" onclick="showTab('dashboard')">📊 ড্যাশবোর্ড</button>
+<button data-tab="students" onclick="showTab('students')">👨‍🎓 শিক্ষার্থী</button>
+<button data-tab="marks" onclick="showTab('marks')">✍️ নম্বর</button>
+<button data-tab="result" onclick="showTab('result')">🏆 রেজাল্ট</button>
+<button data-tab="settings" onclick="showTab('settings')">🔐 সেটিংস</button>
+</div>
+
+<div class="wrap" id="app"></div>
+<div id="printArea"></div>
+
+<script>
+let db=JSON.parse(localStorage.getItem('schoolResultClass')||'null');
+if(!db){
+ db={pin:'1234',selectedClass:'নবম',
+  settings:{school:'আমার স্কুল',address:'গ্রাম, উপজেলা, জেলা',
+   exam:'অর্ধবার্ষিক পরীক্ষা',year:new Date().getFullYear(),section:'ক',
+   classes:'ষষ্ঠ, সপ্তম, অষ্টম, নবম, দশম',
+   headTeacher:'',classTeacher:'',
+   subjects:[
+    {name:'বাংলা',wFull:70,wPass:23,mFull:30,mPass:10},
+    {name:'ইংরেজি',wFull:100,wPass:33,mFull:0,mPass:0},
+    {name:'গণিত',wFull:70,wPass:23,mFull:30,mPass:10},
+    {name:'বিজ্ঞান',wFull:50,wPass:17,mFull:25,mPass:8},
+    {name:'সমাজ',wFull:70,wPass:23,mFull:30,mPass:10},
+    {name:'ধর্ম',wFull:70,wPass:23,mFull:30,mPass:10}
+   ]},
+  students:[]};
+}
+let unlocked=false,currentTab='dashboard',editingId=null,draftSubjects=null;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem('schoolResultClass',JSON.stringify(db))}
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function num(v){const n=Number(v);return Number.isFinite(n)?n:0}
+save();
+
+function classList(){
+ return String(db.settings.classes||'').split(',').map(x=>x.trim()).filter(Boolean);
+}
+function ensureSelectedClass(){
+ let list=classList();
+ if(!list.length)list=['নবম'];
+ if(!list.includes(db.selectedClass))db.selectedClass=list[0];
+}
+function classStudents(cls){
+ return db.students.filter(s=>s.className===(cls||db.selectedClass));
+}
+function selectClass(cls){db.selectedClass=cls;editingId=null;save();render()}
+function renderClassBar(){
+ ensureSelectedClass();
+ $('classSelect').innerHTML=classList().map(c=>
+  `<option value="${esc(c)}" ${c===db.selectedClass?'selected':''}>${esc(c)} শ্রেণি</option>`).join('');
+ $('classCount').textContent='('+classStudents().length+' জন শিক্ষার্থী)';
+}
+
+function subFull(s){return num(s.wFull)+num(s.mFull)}
+function gradeOf(mark,full){
+ let p=full?mark/full*100:0;
+ if(p>=80)return{g:'A+',point:5};
+ if(p>=70)return{g:'A',point:4};
+ if(p>=60)return{g:'A-',point:3.5};
+ if(p>=50)return{g:'B',point:3};
+ if(p>=40)return{g:'C',point:2};
+ if(p>=33)return{g:'D',point:1};
+ return{g:'F',point:0};
+}
+function subjectResult(st,sub){
+ let m=st.marks[sub.name];
+ if(!m||(m.w===undefined&&m.m===undefined))return{entered:false};
+ let w=num(m.w),mc=num(m.m),total=w+mc;
+ let failed=(num(sub.wFull)>0&&w<num(sub.wPass))||(num(sub.mFull)>0&&mc<num(sub.mPass));
+ let gr=failed?{g:'F',point:0}:gradeOf(total,subFull(sub));
+ return{entered:true,w,m:mc,total,failed,grade:gr.g,point:gr.point};
+}
+function calcStudent(st){
+ let total=0,points=0,failed=0,entered=0;
+ db.settings.subjects.forEach(sub=>{
+  let r=subjectResult(st,sub);
+  if(!r.entered)return;
+  entered++;total+=r.total;points+=r.point;
+  if(r.failed)failed++;
+ });
+ let complete=entered===db.settings.subjects.length&&entered>0;
+ let gpa=complete&&!failed?points/db.settings.subjects.length:0;
+ return{total,entered,failed,complete,gpa:Number(gpa.toFixed(2)),
+  status:!entered?'নম্বর দেওয়া হয়নি':!complete?'অসম্পূর্ণ':failed?'অকৃতকার্য':'কৃতকার্য'};
+}
+function meritList(){
+ let list=classStudents().map(st=>({...st,result:calcStudent(st)}))
+  .sort((a,b)=>b.result.total-a.result.total||a.roll-b.roll);
+ let last=null,rank=0;
+ return list.map((st,i)=>{
+  if(st.result.total!==last)rank=i+1;
+  last=st.result.total;
+  return{...st,merit:rank};
+ });
+}
+function nextRoll(cls){
+ let list=classStudents(cls);
+ return list.length?Math.max(...list.map(s=>s.roll))+1:1;
+}
+
+function showTab(tab){
+ currentTab=tab;
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ render();
+}
+function render(){
+ renderClassBar();
+ $('headSchool').textContent='🏫 '+db.settings.school;
+ $('headExam').textContent=db.settings.exam+' '+db.settings.year+' | '+db.selectedClass+' শ্রেণি | শাখা: '+db.settings.section;
+ ({dashboard:renderDashboard,students:renderStudents,marks:renderMarks,
+   result:renderResult,settings:renderSettings}[currentTab])();
+}
+
+function renderDashboard(){
+ let list=meritList();
+ let passed=list.filter(s=>s.result.status==='কৃতকার্য').length;
+ let failed=list.filter(s=>s.result.status==='অকৃতকার্য').length;
+ let top=list.find(s=>s.result.entered);
+ $('app').innerHTML=`<div class="card"><h2>📊 ${esc(db.selectedClass)} শ্রেণির সারসংক্ষেপ</h2>
+ <div class="stats">
+  <div class="stat"><b>${list.length}</b>এই শ্রেণির শিক্ষার্থী</div>
+  <div class="stat"><b>${passed}</b>কৃতকার্য</div>
+  <div class="stat"><b>${failed}</b>অকৃতকার্য</div>
+  <div class="stat"><b>${list.length?Math.round(passed/list.length*100):0}%</b>পাশের হার</div>
+  <div class="stat"><b>${db.students.length}</b>সব শ্রেণি মিলিয়ে</div>
+ </div>
+ <p style="margin-top:14px;line-height:1.9">${top?'🥇 <b>'+esc(db.selectedClass)+' শ্রেণিতে প্রথম:</b> '+esc(top.name)+' (রোল '+top.roll+') — মোট '+top.result.total+', GPA '+top.result.gpa:'এই শ্রেণিতে এখনো নম্বর দেওয়া হয়নি।'}</p>
+ <button class="btn green" onclick="showTab('students')">+ শিক্ষার্থী যোগ</button>
+ <button class="btn" onclick="showTab('marks')">✍️ নম্বর দাও</button>
+ <button class="btn purple" onclick="printAll()">🖨️ এই শ্রেণির সবার কার্ড</button>
+ </div>
+ <div class="card"><h2>🎓 শ্রেণি অনুযায়ী শিক্ষার্থী</h2>
+ <div class="tableBox"><table><tr><th>শ্রেণি</th><th>শিক্ষার্থী</th><th>কাজ</th></tr>
+ ${classList().map(c=>`<tr><td><b>${esc(c)}</b></td><td>${classStudents(c).length} জন</td>
+  <td><button class="btn sm ${c===db.selectedClass?'green':''}" onclick="selectClass('${esc(c)}')">
+  ${c===db.selectedClass?'✅ সিলেক্ট করা':'সিলেক্ট করো'}</button></td></tr>`).join('')}
+ </table></div>
+ <small>শ্রেণির তালিকা বদলাতে 🔐 সেটিংসে যাও।</small></div>
+ <div class="card"><h2>⬇️ অ্যাপ ডাউনলোড ও ব্যাকআপ</h2>
+ <small>অ্যাপ ডাউনলোডে শুধু অ্যাপটা যাবে, শিক্ষার্থী আর নম্বরের ডাটা যাবে না।
+ ডাটা নিতে ব্যাকআপ ডাউনলোড করে ওই ফাইলটাও সঙ্গে রাখো।</small><br>
+ <button class="btn" onclick="downloadApp()">⬇️ অ্যাপ ডাউনলোড</button>
+ <button class="btn purple" onclick="copyAppCode()">📋 কোড কপি করো</button>
+ <button class="btn gray" onclick="exportData()">⬇️ ব্যাকআপ ডাউনলোড</button>
+ <label class="btn orange" style="display:inline-block">⬆️ ব্যাকআপ ফেরত আনো
+ <input type="file" accept=".json" style="display:none" onchange="importData(event)"></label>
+ </div>`;
+}
+
+function renderStudents(){
+ let e=db.students.find(s=>s.id===editingId);
+ let formClass=e?e.className:db.selectedClass;
+ $('app').innerHTML=`<div class="card"><h2>${e?'✏️ তথ্য বদলাও':'👨‍🎓 নতুন শিক্ষার্থী'}</h2>
+ <div class="grid">
+  <div><label>শ্রেণি *</label>
+   <select id="stClass" onchange="updateRollHint()">
+   ${classList().map(c=>`<option value="${esc(c)}" ${c===formClass?'selected':''}>${esc(c)} শ্রেণি</option>`).join('')}
+   </select></div>
+  <div><label>রোল (শ্রেণি অনুযায়ী স্বয়ংক্রিয়)</label>
+   <input id="stRoll" type="number" value="${e?e.roll:nextRoll(formClass)}"></div>
+  <div><label>শিক্ষার্থীর নাম *</label><input id="stName" value="${e?esc(e.name):''}"></div>
+  <div><label>পিতার নাম</label><input id="stFather" value="${e?esc(e.father):''}"></div>
+  <div><label>মাতার নাম</label><input id="stMother" value="${e?esc(e.mother):''}"></div>
+ </div>
+ <button class="btn green" onclick="saveStudent()">${e?'✅ বদল সেভ করো':'+ যোগ করো'}</button>
+ ${e?'<button class="btn gray" onclick="editingId=null;render()">বাতিল</button>':''}
+ <br><small>শ্রেণি বদলালে ওই শ্রেণির পরের রোল নিজে বসবে।</small></div>
+ <div class="card"><h2>${esc(db.selectedClass)} শ্রেণির শিক্ষার্থী (${classStudents().length} জন)</h2>
+ <input placeholder="🔍 এই শ্রেণিতে নাম বা রোল দিয়ে খুঁজো" oninput="filterStudents(this.value)" style="margin-bottom:12px">
+ <div class="tableBox"><table>
+ <tr><th>রোল</th><th>নাম</th><th>শ্রেণি</th><th>পিতা</th><th>মোট</th><th>GPA</th><th>কাজ</th></tr>
+ <tbody id="studentRows">${studentRows(classStudents())}</tbody></table></div>
+ <small>অন্য শ্রেণির শিক্ষার্থী দেখতে উপরে শ্রেণি বদলাও।</small></div>`;
+}
+function updateRollHint(){if(!editingId)$('stRoll').value=nextRoll($('stClass').value)}
+function studentRows(list){
+ return [...list].sort((a,b)=>a.roll-b.roll).map(st=>{
+  let r=calcStudent(st);
+  return `<tr><td>${st.roll}</td><td style="text-align:left"><b>${esc(st.name)}</b></td>
+  <td>${esc(st.className)}</td><td>${esc(st.father||'-')}</td>
+  <td>${r.entered?r.total:'-'}</td><td>${r.entered?r.gpa:'-'}</td>
+  <td style="white-space:nowrap">
+   <button class="btn sm" onclick="editingId='${st.id}';render()">✏️</button>
+   <button class="btn sm purple" onclick="printOne('${st.id}')">🖨️</button>
+   <button class="btn sm red" onclick="deleteStudent('${st.id}')">🗑️</button></td></tr>`;
+ }).join('')||'<tr><td colspan="7">এই শ্রেণিতে এখনো শিক্ষার্থী যোগ হয়নি</td></tr>';
+}
+function filterStudents(q){
+ q=q.trim();
+ $('studentRows').innerHTML=studentRows(classStudents()
+  .filter(s=>s.name.includes(q)||String(s.roll)===q));
+}
+function saveStudent(){
+ let name=$('stName').value.trim(),roll=num($('stRoll').value),cls=$('stClass').value;
+ if(!name)return alert('শিক্ষার্থীর নাম দাও');
+ if(roll<1)return alert('সঠিক রোল দাও');
+ let dup=db.students.find(s=>s.className===cls&&s.roll===roll&&s.id!==editingId);
+ if(dup)return alert(cls+' শ্রেণিতে রোল '+roll+' ইতিমধ্যে '+dup.name+'-এর আছে');
+ let data={className:cls,roll,name,
+  father:$('stFather').value.trim(),mother:$('stMother').value.trim()};
+ if(editingId){Object.assign(db.students.find(s=>s.id===editingId),data);editingId=null}
+ else db.students.push({id:String(Date.now()),marks:{},...data});
+ db.selectedClass=cls;save();render();
+}
+function deleteStudent(id){
+ let st=db.students.find(s=>s.id===id);
+ if(confirm(st.name+' ('+st.className+' শ্রেণি, রোল '+st.roll+') মুছবে? নম্বরও মুছে যাবে।')){
+  db.students=db.students.filter(s=>s.id!==id);save();render();
+ }
+}
+
+function renderMarks(){
+ let students=classStudents();
+ if(!students.length){
+  $('app').innerHTML=`<div class="card"><h2>${esc(db.selectedClass)} শ্রেণিতে শিক্ষার্থী নেই</h2>
+  <small>আগে এই শ্রেণির শিক্ষার্থী যোগ করো, অথবা উপরে অন্য শ্রেণি সিলেক্ট করো।</small><br>
+  <button class="btn green" onclick="showTab('students')">শিক্ষার্থী যোগ</button></div>`;
+  return;
+ }
+ let subs=db.settings.subjects;
+ $('app').innerHTML=`<div class="card"><h2>✍️ ${esc(db.selectedClass)} শ্রেণির নম্বর <small>শুধু এই শ্রেণির ${students.length} জন</small></h2>
+ <div class="tableBox"><table>
+ <tr><th rowspan="2">রোল</th><th rowspan="2">নাম</th>
+ ${subs.map(s=>`<th colspan="3">${esc(s.name)}<br><small>পূর্ণমান ${subFull(s)}</small></th>`).join('')}
+ <th rowspan="2">মোট</th></tr>
+ <tr>${subs.map(s=>`<th>লিখিত<br><small>${num(s.wFull)||'—'}</small></th><th>MCQ<br><small>${num(s.mFull)||'—'}</small></th><th>মোট</th>`).join('')}</tr>
+ ${[...students].sort((a,b)=>a.roll-b.roll).map(st=>`<tr>
+  <td>${st.roll}</td><td style="text-align:left;white-space:nowrap"><b>${esc(st.name)}</b></td>
+  ${subs.map((s,i)=>{
+   let m=st.marks[s.name]||{},r=subjectResult(st,s);
+   let inp=(part,full)=>full>0
+    ?`<input class="markInput" type="number" min="0" max="${full}" value="${m[part]??''}"
+       onchange="setMark('${st.id}',${i},'${part}',this)">`:'—';
+   return `<td>${inp('w',num(s.wFull))}</td><td>${inp('m',num(s.mFull))}</td>
+    <td><b id="sub-${st.id}-${i}" style="${r.entered&&r.failed?'color:#dc2626':''}">${r.entered?r.total:'-'}</b></td>`;
+  }).join('')}
+  <td><b id="total-${st.id}">${calcStudent(st).entered?calcStudent(st).total:'-'}</b></td></tr>`).join('')}
+ </table></div>
+ <small>নম্বর লিখলেই সেভ হবে। লিখিত বা MCQ-তে পাশের কম পেলে মোট লাল দেখাবে আর বিষয়ে ফেল ধরবে।</small></div>`;
+}
+function setMark(id,subIndex,part,input){
+ let st=db.students.find(s=>s.id===id);
+ let sub=db.settings.subjects[subIndex];
+ let full=part==='w'?num(sub.wFull):num(sub.mFull);
+ let v=input.value.trim();
+ st.marks[sub.name]=st.marks[sub.name]||{};
+ if(v===''){delete st.marks[sub.name][part]}
+ else{
+  if(num(v)<0||num(v)>full){
+   alert(sub.name+'-এর '+(part==='w'?'লিখিত':'MCQ')+' নম্বর ০ থেকে '+full+'-এর মধ্যে দাও');
+   input.value=st.marks[sub.name][part]??'';return;
+  }
+  st.marks[sub.name][part]=num(v);
+ }
+ if(st.marks[sub.name].w===undefined&&st.marks[sub.name].m===undefined)
+  delete st.marks[sub.name];
+ save();
+ let r=subjectResult(st,sub),cell=$('sub-'+id+'-'+subIndex);
+ cell.textContent=r.entered?r.total:'-';
+ cell.style.color=r.entered&&r.failed?'#dc2626':'';
+ let c=calcStudent(st);
+ $('total-'+id).textContent=c.entered?c.total:'-';
+}
+
+function renderResult(){
+ let list=meritList(),subs=db.settings.subjects;
+ $('app').innerHTML=`<div class="card"><h2>🏆 ${esc(db.selectedClass)} শ্রেণির রেজাল্ট <small>মেধাক্রম এই শ্রেণির মধ্যে</small></h2>
+ <div class="tableBox"><table>
+ <tr><th>মেধাক্রম</th><th>রোল</th><th>নাম</th>
+ ${subs.map(s=>`<th>${esc(s.name)}<br><small>লি+MCQ=${subFull(s)}</small></th>`).join('')}
+ <th>মোট</th><th>GPA</th><th>ফলাফল</th><th>কার্ড</th></tr>
+ ${list.map(st=>`<tr><td>${st.result.entered?st.merit:'-'}</td><td>${st.roll}</td>
+  <td style="text-align:left;white-space:nowrap"><b>${esc(st.name)}</b></td>
+  ${subs.map(s=>{
+   let r=subjectResult(st,s);
+   if(!r.entered)return '<td>-</td>';
+   return `<td style="${r.failed?'color:#dc2626;font-weight:bold':''}">${r.w}+${r.m}=${r.total} (${r.grade})</td>`;
+  }).join('')}
+  <td><b>${st.result.entered?st.result.total:'-'}</b></td>
+  <td><b>${st.result.entered?st.result.gpa:'-'}</b></td>
+  <td style="color:${st.result.status==='কৃতকার্য'?'#16a34a':'#dc2626'};font-weight:bold">${st.result.status}</td>
+  <td><button class="btn sm purple" onclick="printOne('${st.id}')">🖨️</button></td></tr>`).join('')
+  ||'<tr><td colspan="9">এই শ্রেণিতে শিক্ষার্থী নেই</td></tr>'}
+ </table></div>
+ <button class="btn purple" onclick="printAll()">🖨️ এই শ্রেণির সবার কার্ড প্রিন্ট</button>
+ <button class="btn green" onclick="printSheet()">🖨️ এই শ্রেণির রেজাল্ট শিট প্রিন্ট</button></div>`;
+}
+
+function renderSettings(){
+ let s=db.settings;
+ if(!unlocked){
+  $('app').innerHTML=`<div class="card"><h2>🔐 সেটিংস তালাবদ্ধ</h2>
+  <p style="line-height:1.9"><b>${esc(s.school)}</b><br>${esc(s.address)}<br>
+  ${esc(s.exam)} ${s.year} | শাখা: ${esc(s.section)}<br>
+  <b>শ্রেণি:</b> ${classList().map(esc).join(', ')}<br>
+  প্রধান শিক্ষক: ${esc(s.headTeacher||'—')} | শ্রেণি শিক্ষক: ${esc(s.classTeacher||'—')}</p>
+  <div class="tableBox" style="margin:12px 0"><table>
+  <tr><th>বিষয়</th><th>লিখিত পূর্ণমান</th><th>লিখিত পাশ</th><th>MCQ পূর্ণমান</th><th>MCQ পাশ</th><th>মোট</th></tr>
+  ${s.subjects.map(x=>`<tr><td style="text-align:left"><b>${esc(x.name)}</b></td>
+   <td>${num(x.wFull)||'—'}</td><td>${num(x.wFull)?num(x.wPass):'—'}</td>
+   <td>${num(x.mFull)||'—'}</td><td>${num(x.mFull)?num(x.mPass):'—'}</td>
+   <td><b>${subFull(x)}</b></td></tr>`).join('')}
+  </table></div>
+  <small>বদলাতে PIN দাও। প্রথম PIN: 1234</small>
+  <div class="grid" style="margin-top:10px">
+   <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN দাও">
+  </div>
+  <button class="btn" onclick="unlock()">🔓 তালা খোলো</button></div>`;
+  return;
+ }
+ if(!draftSubjects)draftSubjects=JSON.parse(JSON.stringify(s.subjects));
+ $('app').innerHTML=`<div class="card"><h2>🔓 স্কুল ও পরীক্ষার তথ্য</h2>
+ <div class="grid">
+  <div><label>স্কুলের নাম</label><input id="setSchool" value="${esc(s.school)}"></div>
+  <div><label>ঠিকানা</label><input id="setAddress" value="${esc(s.address)}"></div>
+  <div><label>পরীক্ষার নাম</label><input id="setExam" value="${esc(s.exam)}"></div>
+  <div><label>সাল</label><input id="setYear" type="number" value="${s.year}"></div>
+  <div><label>শাখা</label><input id="setSection" value="${esc(s.section)}"></div>
+  <div><label>প্রধান শিক্ষকের নাম</label><input id="setHead" value="${esc(s.headTeacher)}"></div>
+  <div><label>শ্রেণি শিক্ষকের নাম</label><input id="setClassTeacher" value="${esc(s.classTeacher)}"></div>
+ </div></div>
+ <div class="card"><h2>🎓 শ্রেণির অপশন</h2>
+ <label>শ্রেণিগুলো কমা দিয়ে লেখো</label>
+ <input id="setClasses" value="${esc(s.classes)}" placeholder="ষষ্ঠ, সপ্তম, অষ্টম, নবম, দশম">
+ <small>যেমন: ষষ্ঠ, সপ্তম, অষ্টম, নবম, দশম<br>
+ কোনো শ্রেণি মুছে ফেললে ওই শ্রেণির শিক্ষার্থীরা লুকিয়ে যাবে, ডাটা মুছবে না। আবার একই নাম লিখলেই ফিরে আসবে।</small></div>
+ <div class="card"><h2>📚 বিষয় অনুযায়ী পূর্ণমান ও পাশ</h2>
+ <div id="subjectEditor">${draftSubjects.map((x,i)=>subjectRow(x,i)).join('')}</div>
+ <button class="btn" onclick="addSubjectRow()">+ বিষয় যোগ করো</button>
+ <br><small>শুধু লিখিত বিষয় হলে MCQ পূর্ণমানে ০ দাও। শুধু MCQ হলে লিখিতে ০ দাও।
+ বিষয়ের নাম বদলালে আগের ওই বিষয়ের নম্বর মিলবে না।</small></div>
+ <div class="card"><h2>🔑 PIN</h2>
+ <div class="grid"><div><label>নতুন PIN (বদলাতে না চাইলে খালি রাখো)</label>
+ <input id="setPin" type="password" inputmode="numeric" placeholder="নতুন PIN"></div></div>
+ <button class="btn green" onclick="saveSettings()">✅ সব সেভ করে তালা লাগাও</button>
+ <button class="btn gray" onclick="unlocked=false;draftSubjects=null;render()">বাতিল</button></div>
+ <div class="card"><h2>⚠️ বিপদ এলাকা</h2>
+ <small>শুধু সিলেক্ট করা শ্রেণির শিক্ষার্থী মুছতে চাইলে নিচের বাটন। আগে ব্যাকআপ নাও।</small><br>
+ <button class="btn red" onclick="clearClassStudents()">${esc(db.selectedClass)} শ্রেণির সব শিক্ষার্থী মুছো</button></div>`;
+}
+function subjectRow(x,i){
+ return `<div class="subRow">
+  <div><label>বিষয়ের নাম</label><input class="sj-name" value="${esc(x.name)}"></div>
+  <div><label>লিখিত পূর্ণমান</label><input class="sj-wFull" type="number" min="0" value="${num(x.wFull)}"></div>
+  <div><label>লিখিত পাশ</label><input class="sj-wPass" type="number" min="0" value="${num(x.wPass)}"></div>
+  <div><label>MCQ পূর্ণমান</label><input class="sj-mFull" type="number" min="0" value="${num(x.mFull)}"></div>
+  <div><label>MCQ পাশ</label><input class="sj-mPass" type="number" min="0" value="${num(x.mPass)}"></div>
+  <button class="btn sm red" onclick="removeSubjectRow(${i})">🗑️</button>
+ </div>`;
+}
+function readDraft(){
+ draftSubjects=[...document.querySelectorAll('.subRow')].map(row=>({
+  name:row.querySelector('.sj-name').value.trim(),
+  wFull:num(row.querySelector('.sj-wFull').value),
+  wPass:num(row.querySelector('.sj-wPass').value),
+  mFull:num(row.querySelector('.sj-mFull').value),
+  mPass:num(row.querySelector('.sj-mPass').value)
+ }));
+}
+function addSubjectRow(){
+ readDraft();
+ draftSubjects.push({name:'',wFull:70,wPass:23,mFull:30,mPass:10});
+ render();
+}
+function removeSubjectRow(i){
+ readDraft();
+ if(draftSubjects.length<=1)return alert('কমপক্ষে একটা বিষয় রাখতে হবে');
+ draftSubjects.splice(i,1);render();
+}
+function unlock(){
+ if($('pinInput').value===db.pin){unlocked=true;draftSubjects=null;render()}
+ else alert('ভুল PIN ❌');
+}
+function saveSettings(){
+ readDraft();
+ let subjects=draftSubjects.filter(x=>x.name);
+ if(!subjects.length)return alert('কমপক্ষে একটা বিষয়ের নাম দাও');
+ let names=subjects.map(x=>x.name.toLowerCase());
+ if(new Set(names).size!==names.length)return alert('একই বিষয় দুবার আছে, একটা মুছো');
+ for(let x of subjects){
+  if(subFull(x)<=0)return alert(x.name+': লিখিত বা MCQ, অন্তত একটায় পূর্ণমান দাও');
+  if(x.wPass<0||x.wPass>x.wFull)return alert(x.name+': লিখিত পাশ ০ থেকে '+x.wFull+'-এর মধ্যে দাও');
+  if(x.mPass<0||x.mPass>x.mFull)return alert(x.name+': MCQ পাশ ০ থেকে '+x.mFull+'-এর মধ্যে দাও');
+ }
+ let classes=$('setClasses').value.split(',').map(x=>x.trim()).filter(Boolean);
+ if(!classes.length)return alert('কমপক্ষে একটা শ্রেণি লেখো, যেমন: নবম');
+ if(new Set(classes).size!==classes.length)return alert('একই শ্রেণি দুবার লিখেছো');
+ db.settings={school:$('setSchool').value.trim()||'আমার স্কুল',
+  address:$('setAddress').value.trim(),exam:$('setExam').value.trim(),
+  year:$('setYear').value,section:$('setSection').value.trim(),
+  classes:classes.join(', '),
+  headTeacher:$('setHead').value.trim(),
+  classTeacher:$('setClassTeacher').value.trim(),subjects};
+ let newPin=$('setPin').value.trim();
+ if(newPin){
+  if(newPin.length<4)return alert('PIN কমপক্ষে ৪ সংখ্যার দাও');
+  db.pin=newPin;
+ }
+ unlocked=false;draftSubjects=null;
+ ensureSelectedClass();save();render();
+ alert('সেভ হলো ✅ শ্রেণি: '+classes.join(', '));
+}
+function clearClassStudents(){
+ let n=classStudents().length;
+ if(confirm(db.selectedClass+' শ্রেণির '+n+' জন শিক্ষার্থী ও তাদের নম্বর মুছে যাবে। নিশ্চিত?')){
+  db.students=db.students.filter(s=>s.className!==db.selectedClass);
+  save();render();
+ }
+}
+
+function reportCard(st){
+ let s=db.settings,r=calcStudent(st);
+ let savedClass=db.selectedClass;
+ db.selectedClass=st.className;
+ let merit=meritList().find(x=>x.id===st.id)?.merit;
+ db.selectedClass=savedClass;
+ return `<div class="report">
+ <h1>${esc(s.school)}</h1><p>${esc(s.address)}</p>
+ <h2>${esc(s.exam)} ${s.year}</h2><p><b>রেজাল্ট কার্ড</b></p>
+ <div class="info">নাম: <b>${esc(st.name)}</b><br>
+ রোল: <b>${st.roll}</b> &nbsp; শ্রেণি: <b>${esc(st.className)}</b> &nbsp; শাখা: <b>${esc(s.section)}</b><br>
+ পিতা: ${esc(st.father||'-')} &nbsp; মাতা: ${esc(st.mother||'-')}</div>
+ <table><tr><th>বিষয়</th><th>লিখিত</th><th>MCQ</th><th>মোট</th><th>পূর্ণমান</th><th>গ্রেড</th><th>পয়েন্ট</th></tr>
+ ${s.subjects.map(sub=>{
+  let x=subjectResult(st,sub);
+  return `<tr><td style="text-align:left">${esc(sub.name)}</td>
+   <td>${x.entered?(num(sub.wFull)?x.w:'—'):'-'}</td>
+   <td>${x.entered?(num(sub.mFull)?x.m:'—'):'-'}</td>
+   <td><b>${x.entered?x.total:'-'}</b></td><td>${subFull(sub)}</td>
+   <td>${x.entered?x.grade:'-'}</td><td>${x.entered?x.point:'-'}</td></tr>`;
+ }).join('')}
+ <tr><th>সর্বমোট</th><th colspan="2"></th><th>${r.total}</th>
+ <th>${s.subjects.reduce((a,x)=>a+subFull(x),0)}</th><th colspan="2">GPA: ${r.gpa}</th></tr></table>
+ <p style="margin-top:16px;font-size:17px">ফলাফল: <b>${r.status}</b> &nbsp; মেধাক্রম: <b>${r.entered?merit:'-'}</b></p>
+ <div class="sign">
+  <div>${esc(s.classTeacher||'')}<br>শ্রেণি শিক্ষক</div>
+  <div>${esc(s.headTeacher||'')}<br>প্রধান শিক্ষক</div>
+ </div></div>`;
+}
+function printOne(id){
+ $('printArea').innerHTML=reportCard(db.students.find(s=>s.id===id));
+ window.print();
+}
+function printAll(){
+ let students=classStudents();
+ if(!students.length)return alert(db.selectedClass+' শ্রেণিতে শিক্ষার্থী নেই');
+ $('printArea').innerHTML=[...students].sort((a,b)=>a.roll-b.roll).map(reportCard).join('');
+ window.print();
+}
+function printSheet(){
+ let s=db.settings;
+ $('printArea').innerHTML=`<div class="report">
+ <h1>${esc(s.school)}</h1><h2>${esc(s.exam)} ${s.year} — রেজাল্ট শিট</h2>
+ <p>${esc(db.selectedClass)} শ্রেণি | শাখা: ${esc(s.section)}</p><br>
+ <table><tr><th>মেধাক্রম</th><th>রোল</th><th>নাম</th><th>মোট</th><th>GPA</th><th>ফলাফল</th></tr>
+ ${meritList().map(st=>`<tr><td>${st.merit}</td><td>${st.roll}</td>
+  <td style="text-align:left">${esc(st.name)}</td><td>${st.result.total}</td>
+  <td>${st.result.gpa}</td><td>${st.result.status}</td></tr>`).join('')}
+ </table>
+ <div class="sign"><div>${esc(s.classTeacher||'')}<br>শ্রেণি শিক্ষক</div>
+ <div>${esc(s.headTeacher||'')}<br>প্রধান শিক্ষক</div></div></div>`;
+ window.print();
+}
+
+/* ===== ডাউনলোড ===== */
+function appCode(){
+ return '<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+}
+function downloadFile(name,content,type){
+ let a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([content],{type}));
+ a.download=name;
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function downloadApp(){
+ try{
+  downloadFile('school-result.html',appCode(),'text/html;charset=utf-8');
+  alert('অ্যাপ ডাউনলোড হচ্ছে ⬇️\n\nফোনের Download ফোল্ডারে school-result.html ফাইলটা পাবে। সেটা Chrome দিয়ে খুললেই অ্যাপ চলবে।');
+ }catch(e){
+  copyAppCode();
+ }
+}
+function copyAppCode(){
+ let code=appCode();
+ let box=document.createElement('textarea');
+ box.value=code;
+ box.style.position='fixed';
+ box.style.opacity='0';
+ document.body.appendChild(box);
+ box.select();
+ try{
+  document.execCommand('copy');
+  alert('পুরো কোডটা কপি হয়ে গেছে 📋\n\nএবার টেক্সট এডিটরে পেস্ট করে school-result.html নামে সেভ করো।');
+ }catch(e){
+  prompt('নিচের কোডটা কপি করে school-result.html নামে সেভ করো:',code);
+ }
+ box.remove();
+}
+let installPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+async function installApp(){
+ if(installPrompt){
+  installPrompt.prompt();
+  await installPrompt.userChoice;installPrompt=null;
+ }else alert('ফোনে ইনস্টল করতে:\n\n১. Chrome-এর ⋮ মেনুতে ট্যাপ করো\n২. "Add to Home screen" বেছে নাও\n৩. Add ট্যাপ করো');
+}
+function exportData(){
+ downloadFile('school-result-backup.json',JSON.stringify(db,null,2),'application/json');
+}
+function importData(event){
+ let file=event.target.files[0];if(!file)return;
+ let reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   let data=JSON.parse(reader.result);
+   if(!data.settings||!Array.isArray(data.students)||!Array.isArray(data.settings.subjects))throw 0;
+   if(confirm('ব্যাকআপের ডাটা দিয়ে বর্তমান ডাটা বদলে যাবে। নিশ্চিত?')){
+    db=data;ensureSelectedClass();save();render();alert('ব্যাকআপ ফেরত এলো ✅');
+   }
+  }catch(e){alert('এটা সঠিক ব্যাকআপ ফাইল না ❌')}
+ };
+ reader.readAsText(file);
+}
+render();
+</script>
+</body>
+</html>
